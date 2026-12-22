@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/GeoMag/GeoMag.csproj" />
+  <Project Path="tests/tests.csproj" Id="d75fa930-87cf-4936-a2dc-20f564dd0a02" />
+</Solution>
