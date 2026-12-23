@@ -1,49 +1,60 @@
-﻿using GeoMag.Models;
-using System.Globalization;
-using System.Reflection;
+﻿using System.Globalization;
+using GeoMag.Models;
 
 namespace GeoMag.Services;
 
 public static class CofParser
 {
     private const int DefaultMaxDegree = 12;
-    private const int CoefficientCount = 91; // n * (n + 1) / 2 + m for n=12, m=12 -> 90 (index 0..90)
-    private const string EmbeddedResourceName = "GeoMag.Resources.WMM.COF";
+    private const int CoefficientCount = 91;
 
-    /// <summary>
-    /// Searches the application directory for the WMM*.COF file with the latest epoch.
-    /// Falls back to the embedded WMM.COF (2025) resource if none is found.
-    /// </summary>
     public static WmmCoefficients LoadLatestOrDefault(string? searchDirectory = null)
     {
         string directory = searchDirectory ?? AppContext.BaseDirectory;
-        string? latestFile = FindLatestCofFile(directory);
-        if (latestFile is null) return LoadEmbeddedDefault();
+        string? latestFile = FileService.FindLatestCofFile(directory);
+        string content = latestFile is not null
+            ? File.ReadAllText(latestFile)
+            : FileService.ReadEmbeddedResourceText();
 
-        using FileStream fileStream = File.OpenRead(latestFile);
-
-        return Parse(fileStream);
+        return ParseContent(content);
     }
 
-    /// <summary>
-    /// Loads the built-in WMM.COF (2025) embedded inside the library.
-    /// </summary>
-    public static WmmCoefficients LoadEmbeddedDefault()
+    public static async Task<WmmCoefficients> LoadLatestOrDefaultAsync(
+        string? searchDirectory = null,
+        CancellationToken cancellationToken = default)
     {
-        Assembly assembly = typeof(CofParser).Assembly;
-        using Stream? stream = assembly.GetManifestResourceStream(EmbeddedResourceName);
-        return stream is null
-            ? throw new InvalidOperationException($"Embedded WMM resource '{EmbeddedResourceName}' was not found.")
-            : Parse(stream);
+        cancellationToken.ThrowIfCancellationRequested();
+        string directory = searchDirectory ?? AppContext.BaseDirectory;
+        string? latestFile = await FindLatestCofFileAsync(directory, cancellationToken).ConfigureAwait(false);
+        string content = latestFile is not null
+            ? await File.ReadAllTextAsync(latestFile, cancellationToken).ConfigureAwait(false)
+            : FileService.ReadEmbeddedResourceText();
+
+        return ParseContent(content);
     }
 
-    /// <summary>
-    /// Parses WMM coefficients from any Stream (file, memory, network, etc.).
-    /// </summary>
+    public static WmmCoefficients LoadEmbeddedDefault() => ParseContent(FileService.ReadEmbeddedResourceText());
+
     public static WmmCoefficients Parse(Stream stream)
     {
         ArgumentNullException.ThrowIfNull(stream);
         using StreamReader reader = new StreamReader(stream, leaveOpen: true);
+
+        return ParseContent(reader.ReadToEnd());
+    }
+
+    public static async Task<WmmCoefficients> ParseAsync(Stream stream, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        using StreamReader reader = new StreamReader(stream, leaveOpen: true);
+        string content = await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
+
+        return ParseContent(content);
+    }
+
+    private static WmmCoefficients ParseContent(string content)
+    {
+        using StringReader reader = new StringReader(content);
         string? header = reader.ReadLine();
         if (string.IsNullOrWhiteSpace(header))
         {
@@ -73,7 +84,6 @@ public static class CofParser
                 continue;
             }
 
-            // tokens[0] = n, tokens[1] = m
             g[index] = double.Parse(tokens[2], CultureInfo.InvariantCulture);
             h[index] = double.Parse(tokens[3], CultureInfo.InvariantCulture);
             gDot[index] = double.Parse(tokens[4], CultureInfo.InvariantCulture);
@@ -84,8 +94,9 @@ public static class CofParser
         return new WmmCoefficients(referenceYear, modelName, DefaultMaxDegree, g, h, gDot, hDot);
     }
 
-    private static string? FindLatestCofFile(string directory)
+    private static async Task<string?> FindLatestCofFileAsync(string directory, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!Directory.Exists(directory))
         {
             return null;
@@ -93,26 +104,22 @@ public static class CofParser
 
         double latestEpoch = double.MinValue;
         string? latestFile = null;
-
-        // EnumerationOptions makes matching case-insensitive on both Windows and Linux
         EnumerationOptions options = new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive };
         foreach (string filePath in Directory.EnumerateFiles(directory, "WMM*.COF", options))
         {
             try
             {
                 using StreamReader reader = new StreamReader(filePath);
-                string? header = reader.ReadLine();
-                if (string.IsNullOrWhiteSpace(header))
+                string? firstLine = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false);
+                if (FileService.TryParseEpoch(firstLine, out double epoch) && epoch > latestEpoch)
                 {
-                    continue;
+                    latestEpoch = epoch;
+                    latestFile = filePath;
                 }
-
-                string[] tokens = header.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-                if (tokens.Length <= 0 ||
-                    !double.TryParse(tokens[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double epoch) ||
-                    !(epoch > latestEpoch)) continue;
-                latestEpoch = epoch;
-                latestFile = filePath;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
             }
             catch
             {

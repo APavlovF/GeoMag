@@ -33,6 +33,15 @@ public sealed class WmmCalculator : IMagneticCalculator
         Coefficients = coefficients ?? throw new ArgumentNullException(nameof(coefficients));
     }
 
+    public static async Task<WmmCalculator> CreateWmmCalculatorAsync(string? searchDirectory = null,
+        CancellationToken cancellationToken = default)
+    {
+        WmmCoefficients coefficients = await CofParser.LoadLatestOrDefaultAsync(searchDirectory, cancellationToken)
+            .ConfigureAwait(false);
+
+        return new WmmCalculator(coefficients);
+    }
+
     public MagneticElements Calculate(Coordinates coordinate, DateTime date)
     {
         return Calculate(coordinate, MathService.ToDecimalYear(date));
