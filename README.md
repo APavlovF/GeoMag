@@ -36,3 +36,13 @@ WmmCoefficients customCoefficients = CofParser.Parse(stream);
 
 var calculator = new WmmCalculator(customCoefficients);
 ```
+
+Async overloads
+
+`WmmCalculator calculator = await WmmCalculator.CreateWmmCalculatorAsync()`
+
+```
+await using MemoryStream stream = new MemoryStream(bytes);
+WmmCoefficients coefficients = await CofParser.ParseAsync(stream);
+var calculator = new WmmCalculator(coefficients);
+```
