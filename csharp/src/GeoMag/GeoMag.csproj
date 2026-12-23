@@ -5,6 +5,22 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <Title>Geomag</Title>
+    <Version>1.1.0</Version>
+    <Authors>Oleksandr Pavlov</Authors>
+    <Company>Pavlovit</Company>
+    <Description>Thread-safe, zero-dependency .NET implementation of the NOAA/BGS World Magnetic Model (WMM2025) for calculating magnetic declination (variation), inclination, field intensity, grid variation, and annual secular change.</Description>
+    <Copyright>Copyright (c) 2026 Pavlovit.</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+	<PackageTags>geomagnetic;magnetic;variation;declination;wmm;wmm2025;noaa;navigation;aviation;maritime</PackageTags>
+	<PackageProjectUrl>https://github.com/APavlovF/GeoMag/tree/master/csharp</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RepositoryUrl>https://github.com/APavlovF/GeoMag/tree/master/csharp</RepositoryUrl>
+	<PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <PackageId>GeoMag.WMM</PackageId>
   </PropertyGroup>
 
   <ItemGroup>
@@ -15,6 +31,13 @@
     <EmbeddedResource Include="Resources\WMM.COF">
       <CopyToOutputDirectory>Never</CopyToOutputDirectory>
     </EmbeddedResource>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\..\README.md">
+      <Pack>True</Pack>
+      <PackagePath>\</PackagePath>
+    </None>
   </ItemGroup>
 
 </Project>

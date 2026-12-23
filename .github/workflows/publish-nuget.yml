@@ -1,0 +1,52 @@
+name: Publish C# NuGet Package
+
+on:
+  push:
+    tags:
+      - 'csharp-v*' # Triggers when you push a tag like csharp-v1.0.0
+
+permissions:
+  id-token: write # Required for NuGet Trusted Publishing (OIDC)
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 and .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Extract version from tag
+        id: version
+        run: echo "PACKAGE_VERSION=${GITHUB_REF_NAME#csharp-v}" >> $GITHUB_OUTPUT
+
+      - name: Restore & Test
+        run: dotnet test csharp/GeoMag.slnx --configuration Release
+
+      - name: Pack NuGet package
+        run: >
+          dotnet pack csharp/src/GeoMag/GeoMag.csproj
+          --configuration Release
+          -p:PackageVersion=${{ steps.version.outputs.PACKAGE_VERSION }}
+          --output ./nupkg
+
+      - name: NuGet Login (Trusted Publishing OIDC)
+        uses: NuGet/login@v1
+        id: login
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: Push to NuGet.org
+        run: >
+          dotnet nuget push ./nupkg/*.nupkg
+          --api-key ${{ steps.login.outputs.NUGET_API_KEY }}
+          --source https://nuget.org
+          --skip-duplicate
